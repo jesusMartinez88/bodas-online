@@ -12,16 +12,30 @@
 # NOTA IMPORTANTE — el servicio actual de Render se creó desde el Dashboard,
 # no desde este Blueprint. Para que estas reglas se apliquen tienes DOS vías:
 #
-#   A) Dashboard (efecto inmediato, sin tocar nada más):
+#   A) Blueprint (recomendada, deja el YAML como fuente de verdad):
+#      Render Dashboard > New > Blueprint > apunta a este repositorio.
+#      El `name: tubodaonline` de este fichero coincide con el static site
+#      que ya existe, y Render "intenta aplicar la configuración del
+#      Blueprint a ese servicio existente" en lugar de crear otro (docs:
+#      render.com/docs/blueprint-spec.md, campo `name`). Los campos `routes:`
+#      y `headers:` son específicos de static sites y se aplican en cada sync.
+#      → Antes de aplicar, despliega el código a `main` y espera al deploy:
+#        si las reglas se aplicaran antes, el catch-all apuntaría un rato
+#        al `index.csr.html` viejo (que aún decía `index, follow`).
+#      → Después de aplicar, comprueba en Settings > Redirects & Rewrites
+#        que hay UNA sola regla `/*` y que apunta a `/index.csr.html`: Render
+#        preserva las reglas que no estén en el fichero y, si conviviera la
+#        vieja `/*` → `/index.html`, ganaría ella (se aplica la primera que
+#        coincide).
+#      → Comprueba también que NO ha aparecido un segundo static site: dos
+#        copias vivas de la misma web es lo peor para el SEO.
+#      (Este YAML no define `envVars`, así que Render no te pide secretos y
+#       preserva las variables que ya tuvieras en el Dashboard.)
+#
+#   B) Dashboard (efecto inmediato, sin tocar nada más):
 #      Render Dashboard > tu Static Site > Settings > Redirects & Rewrites
 #      y > HTTP Headers. Pega literalmente las reglas de `routes:` y `headers:`
 #      de este fichero. Render las valida al pegarlas.
-#
-#   B) Blueprint (reproducible, recomendado a medio plazo):
-#      Render Dashboard > New > Blueprint > apunta a este repositorio.
-#      Opcionalmente, si prefieres mantener el servicio actual, Render te
-#      ofrece "Apply" para aplicar los cambios del Blueprint encima de los
-#      servicios ya existentes.
 #
 # Render PRESERVA las cabeceras existentes que no aparezcan en el fichero,
 # así que añadir este `headers:` no elimina nada por accidente.

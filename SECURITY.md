@@ -700,6 +700,63 @@ curl -I https://tubodaonline.onrender.com/.well-known/security.txt
 curl -I https://tubodaonline.onrender.com/robots.txt
 ```
 
+### 9.1 Soft-404: verificación tras aplicar las reglas de Render
+
+> Objetivo: **ninguna ruta inventada debe devolver el HTML indexable de la
+> landing**. Antes de las reglas, `/pedro-luis` devolvía los ~79 KB de la home
+> con `index, follow` (duplicado indexable). Ahora debe devolver el shell CSR
+> (~6 KB, `noindex, follow`).
+>
+> Los bytes exactos cambian en cada build (cambian los hashes de los chunks);
+> el discriminante es **~79 KB (landing) frente a ~6 KB (shell)**.
+
+```powershell
+# Tamaño y status de cada ruta (PowerShell)
+foreach ($u in @('/','/contacto','/login','/register','/judith-jesus','/pedro-luis','/foo/bar/baz')) {
+  "{0,-16} -> {1}" -f $u, (curl.exe -s -o NUL -w "%{http_code} %{size_download}" "https://tubodaonline.onrender.com$u")
+}
+```
+
+| Ruta | Antes | Ahora (esperado) | Tamaño aprox. |
+|---|---|---|---|
+| `/` | landing indexable | landing indexable | ~80 KB |
+| `/contacto` | landing indexable | su página, `index, follow` | ~37 KB |
+| `/login` | landing indexable | su página, `noindex` | ~17 KB |
+| `/register` | landing indexable | su página, `noindex` | ~29 KB |
+| `/judith-jesus` | landing indexable | shell CSR (invitación, CSR) | ~6 KB |
+| `/pedro-luis` | landing indexable | shell CSR, `noindex` | ~6 KB |
+| `/foo/bar/baz` | landing indexable | shell CSR, `noindex` | ~6 KB |
+
+```powershell
+# Los meta `robots` que sirve cada ruta
+$h = (curl.exe -s https://tubodaonline.onrender.com/pedro-luis) -join "`n"
+[regex]::Match($h,'<meta[^>]*name="robots"[^>]*>').Value    # -> noindex, follow
+[regex]::Match($h,'<link[^>]*rel="canonical"[^>]*>').Value   # -> la home
+```
+
+| Ruta | `robots` | `canonical` |
+|---|---|---|
+| `/` | `index, follow` | `/` |
+| `/contacto` | `index, follow` | `/contacto` |
+| `/login` | `noindex, follow` | `/login` |
+| `/register` | `noindex, follow` | `/register` |
+| `/pedro-luis` (invitación inexistente) | `noindex, follow` | `/` (la home) |
+
+> ⚠️ `/judith-jesus` y las invitaciones reales se renderizan **en cliente**: con
+> `curl` verás el `noindex` del shell, y es Angular quien pone `index, follow` +
+> canonical propio al arrancar. Para comprobar esa ruta hay que dejar correr el
+> JS (o mirar lo que vea Googlebot), no el HTML estático.
+
+**Dos comprobaciones que `curl` no puede hacer** (Dashboard):
+
+1. `Settings > Redirects & Rewrites`: debe haber **una sola** regla `/*` y
+   apuntar a `/index.csr.html`. Si conviviera la vieja `/*` → `/index.html`,
+   ganaría ella (se aplica la primera que coincide) y el arreglo no serviría.
+2. El workspace debe tener **un solo static site**. Si el Blueprint hubiera
+   creado uno nuevo en vez de adoptar el existente, habría dos copias de la
+   misma web vivas en internet (lo peor para el SEO): habría que borrar la
+   nueva y volver a la vía del Dashboard.
+
 ### Aislamiento entre tenants (backend)
 
 ```bash
@@ -736,6 +793,10 @@ npx ajv-cli -s https://render.com/schema/render.yaml.json -d render.yaml --spec=
 > routing que ya existían y **no** están en el YAML. Revisa las pantallas
 > *Headers* y *Redirects/Rewrites* después de aplicar, y borra cualquier
 > regla huérfana.
+>
+> La lista completa de comprobaciones post-despliegue (tamaños por ruta,
+> `robots`/`canonical` de cada una y las dos revisiones del Dashboard) está en
+> **[§ 9.1](#91-soft-404-verificación-tras-aplicar-las-reglas-de-render)**.
 
 ---
 
