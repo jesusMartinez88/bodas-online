@@ -1,6 +1,6 @@
 {
   "name": "tu-boda-online",
-  "version": "2.1.8",
+  "version": "2.1.9",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --configuration production",
@@ -81,7 +81,7 @@
     "happy-dom": "^21.0.3",
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "typescript-eslint": "8.74.0",
     "vitest": "^5.1.2"
   }
